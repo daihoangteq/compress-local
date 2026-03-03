@@ -1,5 +1,5 @@
-import ffmpeg
 from pathlib import Path
+import ffmpeg
 from PIL import Image as PILImage
 
 
@@ -17,10 +17,8 @@ def probe_video(file_path: Path) -> dict:
         audio_stream = next(
             (s for s in probe["streams"] if s["codec_type"] == "audio"), None
         )
-
         if not video_stream:
             raise ValueError("No video stream found")
-
         return {
             "duration": float(probe["format"].get("duration", 0)),
             "width": int(video_stream.get("width", 0)),

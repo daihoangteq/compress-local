@@ -1,4 +1,6 @@
-from pydantic import BaseModel
+
+from typing import Optional
+from pydantic import BaseModel, Field
 from enum import Enum
 
 
@@ -17,26 +19,39 @@ class JobStatus(str, Enum):
 class JobResponse(BaseModel):
     """Response model for a compression job."""
 
-    job_id: str
-    status: JobStatus
-    media_type: MediaType
-    original_filename: str
-    original_size: int
-    compressed_size: int | None = None
-    compression_ratio: float | None = None
-    download_url: str | None = None
-    error: str | None = None
+    job_id: str = Field(..., example="a3f1c2d4e5b6", description="Unique job identifier")
+    status: JobStatus = Field(..., example=JobStatus.PENDING, description="Current job status")
+    media_type: MediaType = Field(..., example=MediaType.VIDEO, description="Type of media being compressed")
+    original_filename: str = Field(..., example="holiday.mp4", description="Original uploaded filename")
+    original_size: int = Field(..., example=52428800, description="Original file size in bytes")
+    compressed_size: Optional[int] = Field(None, example=15728640, description="Compressed file size in bytes (set on completion)")
+    compression_ratio: Optional[float] = Field(None, example=0.3, description="compressed_size / original_size (set on completion)")
+    download_url: Optional[str] = Field(None, example="/api/download/a3f1c2d4e5b6_holiday.mp4", description="Download path (set on completion)")
+    error: Optional[str] = Field(None, example=None, description="Error message if the job failed")
 
 
 class JobListResponse(BaseModel):
     """Response model for listing all jobs."""
 
-    jobs: list[JobResponse]
-    total: int
+    jobs: list[JobResponse] = Field(..., description="All jobs in the store")
+    total: int = Field(..., example=3, description="Total number of jobs")
+
+
+# Request models for compress endpoints
+class CompressVideoRequest(BaseModel):
+    quality: str = Field("medium", example="medium", description="One of: high, medium, low, tiny")
+    resolution: str = Field("original", example="720p", description="One of: original, 1080p, 720p, 480p, 360p")
+    output_format: str = Field("mp4", example="mp4", description="Output container: mp4, mov, webm, mkv")
+
+class CompressImageRequest(BaseModel):
+    quality: str = Field("medium", example="medium", description="One of: high, medium, low, tiny")
+    max_dimension: str = Field("original", example="1920", description="Max width/height in px, or 'original'")
+    output_format: Optional[str] = Field(None, example="webp", description="Output format override (jpg, png, webp). Defaults to source format.")
+    strip_metadata: bool = Field(True, example=True, description="Remove EXIF/XMP metadata from output")
 
 
 class HealthResponse(BaseModel):
     """Response model for health check."""
 
-    status: str
-    ffmpeg: bool
+    status: str = Field(..., example="ok", description="'ok' when the service is running")
+    ffmpeg: bool = Field(..., example=True, description="True when FFmpeg is installed and on PATH")

@@ -1,7 +1,9 @@
+
 import asyncio
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
+from typing import Optional
 
 
 class JobStatus(str, Enum):
@@ -20,12 +22,12 @@ class Job:
     media_type: str = ""
     original_filename: str = ""
     original_size: int = 0
-    compressed_size: int | None = None
-    compression_ratio: float | None = None
-    output_filename: str | None = None
-    error: str | None = None
+    compressed_size: Optional[int] = None
+    compression_ratio: Optional[float] = None
+    output_filename: Optional[str] = None
+    error: Optional[str] = None
     created_at: datetime = field(default_factory=datetime.utcnow)
-    completed_at: datetime | None = None
+    completed_at: Optional[datetime] = None
 
 
 class JobStore:
@@ -41,10 +43,10 @@ class JobStore:
             self._jobs[job_id] = job
             return job
 
-    async def get(self, job_id: str) -> Job | None:
+    async def get(self, job_id: str) -> Optional[Job]:
         return self._jobs.get(job_id)
 
-    async def update(self, job_id: str, **kwargs) -> Job | None:
+    async def update(self, job_id: str, **kwargs) -> Optional[Job]:
         async with self._lock:
             job = self._jobs.get(job_id)
             if job:
@@ -58,6 +60,10 @@ class JobStore:
     async def delete(self, job_id: str) -> None:
         async with self._lock:
             self._jobs.pop(job_id, None)
+
+    async def clear(self) -> None:
+        async with self._lock:
+            self._jobs.clear()
 
 
 # Singleton instance

@@ -1,6 +1,7 @@
 import uuid
 from datetime import datetime
 from pathlib import Path
+from typing import Optional
 
 from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
@@ -74,7 +75,7 @@ async def _process_image(
     input_path: Path,
     quality: str,
     max_dimension: str,
-    output_format: str | None,
+    output_format: Optional[str],
     strip_metadata: bool,
 ):
     """Background task: compress an image and update the job store."""
@@ -104,13 +105,29 @@ async def _process_image(
 # ─── Endpoints ──────────────────────────────────────────────────────────────────
 
 
-@router.post("/compress/video", response_model=JobResponse)
+@router.post(
+    "/compress/video",
+    response_model=JobResponse,
+    summary="Submit a video compression job",
+    description=(
+        "Upload a video file and queue it for background compression. "
+        "Returns a job object immediately — poll `/api/status/{job_id}` "
+        "until `status == completed`, then use `download_url` to fetch the result.\n\n"
+        "**Quality presets:** `high` (CRF 20) · `medium` (CRF 28) · `low` (CRF 34) · `tiny` (CRF 40)\n\n"
+        "**Resolution presets:** `original` · `1080p` · `720p` · `480p` · `360p`"
+    ),
+    responses={
+        200: {"description": "Job created and queued"},
+        400: {"description": "Unsupported file format"},
+        413: {"description": "File exceeds size limit"},
+    },
+)
 async def compress_video(
     background_tasks: BackgroundTasks,
-    file: UploadFile = File(...),
-    quality: str = Form("medium"),
-    resolution: str = Form("original"),
-    output_format: str = Form("mp4"),
+    file: UploadFile = File(..., description="Video file to compress (mp4, mov, avi, mkv, webm, flv)"),
+    quality: str = Form("medium", description="Quality preset: high | medium | low | tiny"),
+    resolution: str = Form("original", description="Resolution preset: original | 1080p | 720p | 480p | 360p"),
+    output_format: str = Form("mp4", description="Output container: mp4 | mov | webm | mkv"),
 ):
     """Upload and compress a video file."""
     # Validate extension
@@ -148,14 +165,30 @@ async def compress_video(
     return _job_to_response(job)
 
 
-@router.post("/compress/image", response_model=JobResponse)
+@router.post(
+    "/compress/image",
+    response_model=JobResponse,
+    summary="Submit an image compression job",
+    description=(
+        "Upload an image file and queue it for background compression. "
+        "Returns a job object immediately — poll `/api/status/{job_id}` "
+        "until `status == completed`, then use `download_url` to fetch the result.\n\n"
+        "**Quality presets:** `high` · `medium` · `low` · `tiny`\n\n"
+        "**max_dimension:** Maximum width or height in pixels (e.g. `1920`), or `original` to keep dimensions."
+    ),
+    responses={
+        200: {"description": "Job created and queued"},
+        400: {"description": "Unsupported file format"},
+        413: {"description": "File exceeds size limit"},
+    },
+)
 async def compress_image(
     background_tasks: BackgroundTasks,
-    file: UploadFile = File(...),
-    quality: str = Form("medium"),
-    max_dimension: str = Form("original"),
-    output_format: str = Form(None),
-    strip_metadata: str = Form("true"),
+    file: UploadFile = File(..., description="Image file to compress (jpg, png, webp, gif, bmp, tiff)"),
+    quality: str = Form("medium", description="Quality preset: high | medium | low | tiny"),
+    max_dimension: str = Form("original", description="Max px for longest edge, or 'original'"),
+    output_format: str = Form(None, description="Output format override: jpg | png | webp (defaults to source format)"),
+    strip_metadata: str = Form("true", description="Remove EXIF/XMP metadata: true | false"),
 ):
     """Upload and compress an image file."""
     # Validate extension
@@ -202,18 +235,34 @@ async def compress_image(
     return _job_to_response(job)
 
 
-@router.get("/status/{job_id}", response_model=JobResponse)
+@router.get(
+    "/status/{job_id}",
+    response_model=JobResponse,
+    summary="Poll job status",
+    responses={
+        200: {"description": "Job found — check `status` field"},
+        404: {"description": "Job not found"},
+    },
+)
 async def get_status(job_id: str):
-    """Get the status of a compression job."""
+    """Get the current status of a compression job."""
     job = await job_store.get(job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
     return _job_to_response(job)
 
 
-@router.get("/download/{filename}")
+@router.get(
+    "/download/{filename}",
+    summary="Download compressed file",
+    response_description="Binary file download (application/octet-stream)",
+    responses={
+        200: {"description": "File stream"},
+        404: {"description": "File not found"},
+    },
+)
 async def download_file(filename: str):
-    """Download a compressed file."""
+    """Download a compressed output file by filename."""
     file_path = settings.output_dir / filename
     if not file_path.exists():
         raise HTTPException(status_code=404, detail="File not found")
@@ -224,7 +273,12 @@ async def download_file(filename: str):
     )
 
 
-@router.get("/jobs", response_model=JobListResponse)
+@router.get(
+    "/jobs",
+    response_model=JobListResponse,
+    summary="List all jobs",
+    description="Returns every job currently held in the in-memory job store.",
+)
 async def list_jobs():
     """List all compression jobs."""
     jobs = await job_store.list_all()
@@ -234,7 +288,16 @@ async def list_jobs():
     }
 
 
-@router.delete("/jobs/{job_id}", status_code=204)
+@router.delete(
+    "/jobs/{job_id}",
+    status_code=204,
+    summary="Delete a job",
+    description="Removes the job from the store and deletes its output file from disk.",
+    responses={
+        204: {"description": "Job deleted"},
+        404: {"description": "Job not found"},
+    },
+)
 async def delete_job(job_id: str):
     """Delete a job and its output file."""
     job = await job_store.get(job_id)
@@ -246,3 +309,29 @@ async def delete_job(job_id: str):
         cleanup_file(settings.output_dir / job.output_filename)
 
     await job_store.delete(job_id)
+
+
+@router.delete(
+    "/clear",
+    status_code=200,
+    summary="Clear all uploads and outputs",
+    description="Deletes every file in the uploads and outputs directories and clears the in-memory job store.",
+    responses={
+        200: {"description": "Storage cleared — returns counts of deleted files"},
+    },
+)
+async def clear_storage():
+    """Wipe uploads/, outputs/ and the job store in one shot."""
+    deleted = 0
+
+    for directory in (settings.upload_dir, settings.output_dir):
+        for f in directory.iterdir():
+            if f.is_file():
+                try:
+                    f.unlink()
+                    deleted += 1
+                except OSError:
+                    pass  # best-effort
+
+    await job_store.clear()
+    return {"deleted_files": deleted, "message": "Storage cleared"}

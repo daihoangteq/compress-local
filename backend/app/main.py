@@ -1,8 +1,23 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 
 from app.config import settings
 from app.routers import health, compress
+
+TAGS_METADATA = [
+    {
+        "name": "health",
+        "description": "Service liveness and dependency checks (FFmpeg availability).",
+    },
+    {
+        "name": "compress",
+        "description": (
+            "Submit video/image compression jobs, poll their status, "
+            "download results, and manage the job queue."
+        ),
+    },
+]
 
 
 def create_app() -> FastAPI:
@@ -10,10 +25,26 @@ def create_app() -> FastAPI:
 
     app = FastAPI(
         title="TinyMedia API",
-        description="Compress videos and images locally",
+        description=(
+            "## Local media compression service\n\n"
+            "Upload a **video** or **image**, choose quality/resolution presets, "
+            "and download the compressed result.\n\n"
+            "### Quick start\n"
+            "1. `POST /api/compress/video` or `POST /api/compress/image` — submit a job\n"
+            "2. `GET /api/status/{job_id}` — poll until `status == completed`\n"
+            "3. `GET /api/download/{filename}` — fetch the output file\n"
+        ),
         version="1.0.0",
+        openapi_tags=TAGS_METADATA,
         docs_url="/api/docs",
         redoc_url="/api/redoc",
+        openapi_url="/api/openapi.json",
+        contact={
+            "name": "TinyMedia",
+        },
+        license_info={
+            "name": "MIT",
+        },
     )
 
     # CORS — allow Vite dev server
@@ -35,6 +66,11 @@ def create_app() -> FastAPI:
     # Register routers
     app.include_router(health.router, prefix="/api")
     app.include_router(compress.router, prefix="/api")
+
+    @app.get("/", include_in_schema=False)
+    async def root_redirect():
+        """Redirect bare root to Swagger UI."""
+        return RedirectResponse(url="/api/docs")
 
     return app
 

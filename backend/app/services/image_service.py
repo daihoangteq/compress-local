@@ -7,6 +7,7 @@ from PIL import Image, ImageOps
 from app.config import settings
 
 
+from typing import Optional
 class ImageCompressor:
     """
     Compresses images using Pillow.
@@ -42,7 +43,7 @@ class ImageCompressor:
         input_path: Path,
         quality: str = "medium",
         max_dimension: str = "original",
-        output_format: str | None = None,
+        output_format: Optional[str] = None,
         strip_metadata: bool = True,
     ) -> dict:
         """
@@ -74,7 +75,7 @@ class ImageCompressor:
         input_path: Path,
         quality: str,
         max_dimension: str,
-        output_format: str | None,
+        output_format: Optional[str],
         strip_metadata: bool,
     ) -> dict:
         original_size = input_path.stat().st_size

@@ -45,7 +45,7 @@ npm run dev
 docker compose up --build
 ```
 
-Then open **http://localhost:5173**
+Then open **http://localhost:51111**
 
 ## API Documentation
 

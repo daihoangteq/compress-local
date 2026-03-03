@@ -10,5 +10,5 @@ if [ ! -d "node_modules" ]; then
 fi
 
 # Run dev server
-echo "Starting frontend on http://localhost:5173"
+echo "Starting frontend on http://localhost:51111"
 npm run dev

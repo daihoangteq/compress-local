@@ -22,5 +22,7 @@ services:
       dockerfile: Dockerfile
     ports:
       - "51111:51111"
+    environment:
+      - VITE_BACKEND_URL=http://backend:8000
     depends_on:
       - backend

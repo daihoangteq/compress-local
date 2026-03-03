@@ -100,7 +100,7 @@ if [ ! -d "node_modules" ]; then
 fi
 
 # Run dev server
-echo "Starting frontend on http://localhost:5173"
+echo "Starting frontend on http://localhost:51111"
 npm run dev
 ```
 
@@ -139,7 +139,7 @@ FRONTEND_PID=$!
 echo ""
 echo "════════════════════════════════════════"
 echo "  TinyMedia is running!"
-echo "  Frontend: http://localhost:5173"
+echo "  Frontend: http://localhost:51111"
 echo "  Backend:  http://localhost:8000"
 echo "  API Docs: http://localhost:8000/api/docs"
 echo "════════════════════════════════════════"
@@ -177,7 +177,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     ports:
-      - "5173:80"
+      - "51111:80"
     depends_on:
       - backend
 ```
@@ -267,14 +267,14 @@ npm run dev
 ### Option 3: Docker
 docker compose up --build
 
-Open: http://localhost:5173
+Open: http://localhost:51111
 ```
 
 ---
 
 ## Acceptance Criteria
 
-- [ ] `./scripts/run-all.sh` starts both servers and app is usable at `localhost:5173`
+- [ ] `./scripts/run-all.sh` starts both servers and app is usable at `localhost:51111`
 - [ ] `./scripts/check-prereqs.sh` reports missing tools clearly
 - [ ] Backend creates `media/` directories automatically
 - [ ] Frontend proxies `/api` calls to backend successfully

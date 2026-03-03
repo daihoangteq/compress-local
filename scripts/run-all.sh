@@ -29,7 +29,7 @@ FRONTEND_PID=$!
 echo ""
 echo "════════════════════════════════════════"
 echo "  TinyMedia is running!"
-echo "  Frontend: http://localhost:5173"
+echo "  Frontend: http://localhost:51111"
 echo "  Backend:  http://localhost:8000"
 echo "  API Docs: http://localhost:8000/api/docs"
 echo "════════════════════════════════════════"

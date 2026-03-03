@@ -72,7 +72,7 @@ def create_app() -> FastAPI:
     # CORS — allow Vite dev server
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+        allow_origins=["http://localhost:51111", "http://127.0.0.1:51111"],
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -93,7 +93,7 @@ app = create_app()
 
 **Key decisions:**
 - Application factory pattern for testability (can call `create_app()` in tests)
-- CORS restricted to `localhost:5173` (Vite default) — not `*`
+- CORS restricted to `localhost:51111` (Vite default) — not `*`
 - Media directories auto-created on startup
 - All routes prefixed with `/api`
 
@@ -170,7 +170,7 @@ Verify: `curl http://localhost:8000/api/health` → `{"status":"ok","ffmpeg":tru
 - [ ] `uvicorn app.main:app --reload` starts without errors
 - [ ] `GET /api/health` returns `200` with `{"status": "ok", "ffmpeg": true}`
 - [ ] `GET /api/docs` shows Swagger UI
-- [ ] CORS headers present when called from `localhost:5173`
+- [ ] CORS headers present when called from `localhost:51111`
 - [ ] `media/uploads/` and `media/outputs/` created automatically
 - [ ] Settings load from `.env` file (or defaults if absent)
 

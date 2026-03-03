@@ -58,7 +58,7 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    port: 5173,
+    port: 51111,
     proxy: {
       "/api": {
         target: "http://localhost:8000",
@@ -238,7 +238,7 @@ services:
 
 ## Acceptance Criteria
 
-- [ ] `npm run dev` starts Vite dev server on `http://localhost:5173`
+- [ ] `npm run dev` starts Vite dev server on `http://localhost:51111`
 - [ ] Tailwind CSS utility classes render correctly (test with a colored div)
 - [ ] `/api/health` proxied correctly to backend (returns JSON from FastAPI)
 - [ ] TypeScript compiles without errors (`npx tsc --noEmit`)

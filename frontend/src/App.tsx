@@ -1,7 +1,14 @@
 import { useState } from "react";
+import { WebpOptions } from "./components/WebpOptions";
+import type { WebpFormOptions } from "./components/WebpOptions";
+import { useWebpConvert } from "./hooks/useWebpConvert";
+import type { ConvertWebpOptions } from "./types";
 import { Layout } from "./components/Layout";
 import { UploadZone } from "./components/UploadZone";
-import type { CompressVideoOptions as UIVideoOptions, CompressImageOptions as UIImageOptions } from "./components/CompressionOptions";
+import type {
+  CompressVideoOptions as UIVideoOptions,
+  CompressImageOptions as UIImageOptions,
+} from "./components/CompressionOptions";
 import { ResizeOptions } from "./components/ResizeOptions";
 import type { ResizeFormOptions } from "./components/ResizeOptions";
 import { FileList } from "./components/FileList";
@@ -24,7 +31,8 @@ function getMediaType(files: File[]): "video" | "image" | null {
 function toApiVideoOpts(ui: UIVideoOptions): CompressVideoOptions {
   return {
     quality: ui.quality.toLowerCase() as CompressVideoOptions["quality"],
-    resolution: ui.resolution.toLowerCase() as CompressVideoOptions["resolution"],
+    resolution:
+      ui.resolution.toLowerCase() as CompressVideoOptions["resolution"],
     output_format: ui.format.toLowerCase(),
   };
 }
@@ -32,21 +40,24 @@ function toApiVideoOpts(ui: UIVideoOptions): CompressVideoOptions {
 function toApiImageOpts(ui: UIImageOptions): CompressImageOptions {
   const formatMap: Record<UIImageOptions["format"], string | null> = {
     "Keep original": null,
-    "JPEG": "jpeg",
-    "PNG": "png",
-    "WebP": "webp",
+    JPEG: "jpeg",
+    PNG: "png",
+    WebP: "webp",
   };
   return {
     quality: ui.quality.toLowerCase() as CompressImageOptions["quality"],
-    max_dimension: ui.maxDimension.toLowerCase() as CompressImageOptions["max_dimension"],
+    max_dimension:
+      ui.maxDimension.toLowerCase() as CompressImageOptions["max_dimension"],
     output_format: formatMap[ui.format],
     strip_metadata: ui.stripMetadata,
   };
 }
 
-type AppMode = "compress" | "resize";
+type AppMode = "compress" | "resize" | "webp";
 
-function readImageDimensions(file: File): Promise<{ width: number; height: number }> {
+function readImageDimensions(
+  file: File,
+): Promise<{ width: number; height: number }> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new window.Image();
@@ -81,17 +92,34 @@ function App() {
     resample: "Lanczos",
     format: "Keep original",
   });
-  const [imageDimensions, setImageDimensions] = useState({ width: 0, height: 0 });
+  const [imageDimensions, setImageDimensions] = useState({
+    width: 0,
+    height: 0,
+  });
+  const [webpOptions, setWebpOptions] = useState<WebpFormOptions>({
+    quality: 80,
+    lossless: false,
+    stripMetadata: true,
+    preserveAnimation: true,
+  });
+  const webp = useWebpConvert();
 
-  const { jobs, isProcessing, uploadProgress, compressFiles, removeJob, clearAll } = useCompression();
+  const {
+    jobs,
+    isProcessing,
+    uploadProgress,
+    compressFiles,
+    removeJob,
+    clearAll,
+  } = useCompression();
   const resize = useResize();
 
   function handleFiles(files: File[]) {
     setSelectedFiles(files);
     if (files.length && files[0].type.startsWith("image/")) {
-      readImageDimensions(files[0]).then(dims => {
+      readImageDimensions(files[0]).then((dims) => {
         setImageDimensions(dims);
-        setResizeOptions(prev => ({
+        setResizeOptions((prev) => ({
           ...prev,
           width: dims.width,
           height: dims.height,
@@ -103,12 +131,16 @@ function App() {
   }
 
   function handleRemove(idx: number) {
-    setSelectedFiles(files => files.filter((_, i) => i !== idx));
+    setSelectedFiles((files) => files.filter((_, i) => i !== idx));
   }
 
   async function handleCompress() {
     if (!selectedFiles.length) return;
-    await compressFiles(selectedFiles, toApiVideoOpts(videoOptions), toApiImageOpts(imageOptions));
+    await compressFiles(
+      selectedFiles,
+      toApiVideoOpts(videoOptions),
+      toApiImageOpts(imageOptions),
+    );
     setSelectedFiles([]);
   }
 
@@ -125,14 +157,20 @@ function App() {
       width: resizeOptions.width,
       height: resizeOptions.height,
       maintain_aspect_ratio: resizeOptions.maintainAspectRatio,
-      resample: resizeOptions.resample.toLowerCase() as import("@/types").ResampleFilter,
+      resample:
+        resizeOptions.resample.toLowerCase() as import("@/types").ResampleFilter,
       output_format: formatMap[resizeOptions.format],
     });
     setSelectedFiles([]);
   }
 
   async function handleClearStorage() {
-    if (!window.confirm("Delete all files in uploads & outputs? This cannot be undone.")) return;
+    if (
+      !window.confirm(
+        "Delete all files in uploads & outputs? This cannot be undone.",
+      )
+    )
+      return;
     setClearing(true);
     try {
       await clearAll();
@@ -142,13 +180,26 @@ function App() {
   }
 
   const mediaType = getMediaType(selectedFiles);
+  const isGif =
+    selectedFiles.length > 0 && selectedFiles[0].type === "image/gif";
+
+  function toApiWebpOpts(ui: WebpFormOptions): ConvertWebpOptions {
+    return {
+      quality: ui.quality,
+      lossless: ui.lossless,
+      strip_metadata: ui.stripMetadata,
+      preserve_animation: ui.preserveAnimation,
+    };
+  }
 
   return (
     <Layout>
       <div className="flex gap-2 mb-4">
         <button
           className={`px-4 py-2 rounded font-semibold ${
-            mode === "compress" ? "bg-blue-600 text-white" : "bg-gray-700 text-gray-300"
+            mode === "compress"
+              ? "bg-blue-600 text-white"
+              : "bg-gray-700 text-gray-300"
           }`}
           onClick={() => setMode("compress")}
         >
@@ -156,11 +207,23 @@ function App() {
         </button>
         <button
           className={`px-4 py-2 rounded font-semibold ${
-            mode === "resize" ? "bg-blue-600 text-white" : "bg-gray-700 text-gray-300"
+            mode === "resize"
+              ? "bg-blue-600 text-white"
+              : "bg-gray-700 text-gray-300"
           }`}
           onClick={() => setMode("resize")}
         >
           Resize
+        </button>
+        <button
+          className={`px-4 py-2 rounded font-semibold ${
+            mode === "webp"
+              ? "bg-blue-600 text-white"
+              : "bg-gray-700 text-gray-300"
+          }`}
+          onClick={() => setMode("webp")}
+        >
+          Convert to WebP
         </button>
       </div>
       <UploadZone onFilesSelected={handleFiles} />
@@ -171,13 +234,22 @@ function App() {
             mediaType={mediaType}
             videoOptions={videoOptions}
             imageOptions={imageOptions}
-            onVideoOptionsChange={(opts: Partial<UIVideoOptions>) => setVideoOptions(v => ({ ...v, ...opts }))}
-            onImageOptionsChange={(opts: Partial<UIImageOptions>) => setImageOptions(v => ({ ...v, ...opts }))}
+            onVideoOptionsChange={(opts: Partial<UIVideoOptions>) =>
+              setVideoOptions((v) => ({ ...v, ...opts }))
+            }
+            onImageOptionsChange={(opts: Partial<UIImageOptions>) =>
+              setImageOptions((v) => ({ ...v, ...opts }))
+            }
           />
           <button
             className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded font-semibold mb-6 disabled:opacity-50"
             onClick={handleCompress}
-            disabled={!selectedFiles.length || isProcessing || resize.isProcessing}
+            disabled={
+              !selectedFiles.length ||
+              isProcessing ||
+              resize.isProcessing ||
+              webp.isProcessing
+            }
           >
             {isProcessing ? "Compressing…" : "Compress"}
           </button>
@@ -189,12 +261,19 @@ function App() {
             originalWidth={imageDimensions.width}
             originalHeight={imageDimensions.height}
             options={resizeOptions}
-            onChange={opts => setResizeOptions(prev => ({ ...prev, ...opts }))}
+            onChange={(opts) =>
+              setResizeOptions((prev) => ({ ...prev, ...opts }))
+            }
           />
           <button
             className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded font-semibold mb-6 disabled:opacity-50"
             onClick={handleResize}
-            disabled={!selectedFiles.length || isProcessing || resize.isProcessing}
+            disabled={
+              !selectedFiles.length ||
+              isProcessing ||
+              resize.isProcessing ||
+              webp.isProcessing
+            }
           >
             {resize.isProcessing ? "Resizing…" : "Resize"}
           </button>
@@ -205,30 +284,73 @@ function App() {
           Resize is only available for images. Switch to Compress for videos.
         </p>
       )}
+      {mode === "webp" && mediaType === "image" && (
+        <>
+          <WebpOptions
+            options={webpOptions}
+            onChange={setWebpOptions}
+            isProcessing={webp.isProcessing}
+            isGif={isGif}
+          />
+          <button
+            type="button"
+            onClick={() =>
+              webp.convertFiles(selectedFiles, toApiWebpOpts(webpOptions))
+            }
+            disabled={isProcessing}
+            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded font-semibold mb-6 disabled:opacity-50"
+            aria-busy={isProcessing}
+          >
+            {isProcessing ? "Converting…" : "Convert to WebP"}
+          </button>
+        </>
+      )}
+      {mode === "webp" && mediaType === "video" && (
+        <p className="hint-warning">
+          WebP conversion is for images only. Switch to Compress to process
+          videos.
+        </p>
+      )}
       <button
         className="ml-3 mb-6 bg-red-700 hover:bg-red-800 text-white px-4 py-2 rounded font-semibold disabled:opacity-50"
         onClick={handleClearStorage}
-        disabled={isProcessing || clearing || resize.isProcessing}
+        disabled={
+          isProcessing || clearing || resize.isProcessing || webp.isProcessing
+        }
         title="Delete all files from uploads and outputs folders on the server"
       >
         {clearing ? "Clearing…" : "Clear Storage"}
       </button>
-      {(isProcessing || resize.isProcessing) && uploadProgress.percentage > 0 && (
+      {(isProcessing || resize.isProcessing || webp.isProcessing) && (
         <ProgressBar
           phase="uploading"
-          uploadProgress={uploadProgress.percentage}
+          uploadProgress={
+            mode === "compress"
+              ? uploadProgress.percentage
+              : mode === "resize"
+              ? resize.uploadProgress.percentage
+              : webp.uploadProgress
+              ? webp.uploadProgress.percentage
+              : 0
+          }
           filename={selectedFiles[0]?.name ?? ""}
         />
       )}
-      {[...resize.jobs, ...jobs].map(job => (
-        <ResultCard key={job.job_id} job={job} onRemove={() => {
-          if (jobs.find(j => j.job_id === job.job_id)) removeJob(job.job_id);
-          else resize.removeJob(job.job_id);
-        }} />
+      {[...jobs, ...resize.jobs, ...webp.jobs].map((job) => (
+        <ResultCard
+          key={job.job_id}
+          job={job}
+          onRemove={() => {
+            if (jobs.find((j) => j.job_id === job.job_id))
+              removeJob(job.job_id);
+            else if (resize.jobs.find((j) => j.job_id === job.job_id))
+              resize.removeJob(job.job_id);
+            else webp.removeJob(job.job_id);
+          }}
+        />
       ))}
     </Layout>
   );
 }
 
 export default App;
-

@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 
 from app.config import settings
-from app.routers import health, compress, resize
+from app.routers import health, compress, resize, convert
 
 TAGS_METADATA = [
     {
@@ -20,6 +20,13 @@ TAGS_METADATA = [
     {
         "name": "resize",
         "description": "Resize images to exact or aspect-ratio-preserving dimensions.",
+    },
+    {
+        "name": "convert",
+        "description": (
+            "Convert images to WebP format with lossy/lossless encoding, "
+            "metadata stripping, and animated WebP support for GIF inputs."
+        ),
     },
 ]
 
@@ -70,9 +77,10 @@ def create_app() -> FastAPI:
     settings.output_dir.mkdir(parents=True, exist_ok=True)
 
     # Register routers
-    app.include_router(health.router, prefix="/api")
-    app.include_router(compress.router, prefix="/api")
-    app.include_router(resize.router, prefix="/api")
+    app.include_router(health.router,   prefix="/api")
+    app.include_router(compress.router, prefix="/api/compress")
+    app.include_router(resize.router,   prefix="/api/resize")
+    app.include_router(convert.router,  prefix="/api/convert")
 
     @app.get("/", include_in_schema=False)
     async def root_redirect():

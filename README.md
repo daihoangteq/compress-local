@@ -2,6 +2,15 @@
 
 A local web application that compresses videos and images to tiny file sizes. Upload your media, choose compression settings, and download optimized files.
 
+> **IMPORTANT:**
+> This project requires **ffmpeg** to be installed manually on your system. It is **not installed by any project script**.
+>
+> - **macOS:** `brew install ffmpeg`
+> - **Linux (Debian/Ubuntu):** `sudo apt-get install ffmpeg`
+> - **Windows:** Download from [ffmpeg.org/download.html](https://ffmpeg.org/download.html)
+>
+> If ffmpeg is missing, video features will not work and you may see errors.
+
 ## Architecture
 
 - **Frontend**: React + Vite + TypeScript + Tailwind CSS

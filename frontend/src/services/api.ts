@@ -4,6 +4,7 @@ import type {
   Job, HealthStatus,
   CompressVideoOptions, CompressImageOptions,
   ResizeImageOptions,
+  ConvertWebpOptions,
 } from "@/types";
 
 const client = axios.create({
@@ -82,17 +83,48 @@ export async function resizeImage(
   });
   return data;
 }
+
+// === Convert to WebP ===
+
+/**
+ * Convert an image to WebP format.
+ *
+ * Sends a multipart/form-data POST to /api/convert/webp.
+ * Returns a Job in PENDING state; poll /api/status/{job_id} for completion.
+ *
+ * @param file       - The source image File object
+ * @param options    - Conversion settings (quality, lossless, metadata, animation)
+ * @param onProgress - Optional upload progress callback
+ */
+export async function convertToWebp(
+  file: File,
+  options: ConvertWebpOptions,
+  onProgress?: (event: AxiosProgressEvent) => void,
+): Promise<Job> {
+  const formData = new FormData();
+  formData.append("file",                file);
+  formData.append("quality",             String(options.quality));
+  formData.append("lossless",            String(options.lossless));
+  formData.append("strip_metadata",      String(options.strip_metadata));
+  formData.append("preserve_animation",  String(options.preserve_animation));
+
+  const { data } = await client.post<Job>("/convert/webp", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+    onUploadProgress: onProgress,
+  });
+  return data;
+}
 // === Job Status ===
 
 export async function getJobStatus(jobId: string): Promise<Job> {
-  const { data } = await client.get<Job>(`/status/${jobId}`);
+  const { data } = await client.get<Job>(`/compress/status/${jobId}`);
   return data;
 }
 
 // === Download ===
 
 export function getDownloadUrl(filename: string): string {
-  return `/api/download/${filename}`;
+  return `/api/compress/download/${filename}`;
 }
 
 // === Jobs List ===
@@ -107,6 +139,6 @@ export async function deleteJob(jobId: string): Promise<void> {
 }
 
 export async function clearStorage(): Promise<{ deleted_files: number; message: string }> {
-  const { data } = await client.delete<{ deleted_files: number; message: string }>("/clear");
+  const { data } = await client.delete<{ deleted_files: number; message: string }>("/compress/clear");
   return data;
 }

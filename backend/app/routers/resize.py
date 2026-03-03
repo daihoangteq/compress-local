@@ -18,7 +18,7 @@ VALID_RESAMPLE = {"lanczos", "bilinear", "nearest"}
 
 def _job_to_response(job) -> dict:
     download_url = (
-        f"/api/download/{job.output_filename}" if job.output_filename else None
+        f"/api/resize/download/{job.output_filename}" if job.output_filename else None
     )
     return {
         "job_id": job.job_id,

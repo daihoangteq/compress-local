@@ -22,7 +22,7 @@ router = APIRouter(tags=["compress"])
 def _job_to_response(job) -> dict:
     """Convert a Job dataclass to a JobResponse-compatible dict."""
     download_url = (
-        f"/api/download/{job.output_filename}" if job.output_filename else None
+        f"/api/compress/download/{job.output_filename}" if job.output_filename else None
     )
     return {
         "job_id": job.job_id,
@@ -110,7 +110,7 @@ async def _process_image(
 
 
 @router.post(
-    "/compress/video",
+    "/video",
     response_model=JobResponse,
     summary="Submit a video compression job",
     description=(
@@ -171,7 +171,7 @@ async def compress_video(
 
 
 @router.post(
-    "/compress/image",
+    "/image",
     response_model=JobResponse,
     summary="Submit an image compression job",
     description=(

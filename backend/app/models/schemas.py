@@ -87,6 +87,42 @@ class ResizeImageRequest(BaseModel):
         description="Output format override (jpg, png, webp). Defaults to source format.",
     )
 
+    # --- ConvertWebpRequest (convert-webp step 01) ---
+    class ConvertWebpRequest(BaseModel):
+        """Request parameters for converting an image to WebP format."""
+
+        quality: int = Field(
+            80,
+            ge=0,
+            le=100,
+            example=80,
+            description=(
+                "Lossy encoding quality 0–100. Higher = better quality, larger file. "
+                "Ignored when lossless=True."
+            ),
+        )
+        lossless: bool = Field(
+            False,
+            example=False,
+            description=(
+                "When True, use lossless WebP encoding. "
+                "When False, use lossy encoding with the specified quality."
+            ),
+        )
+        strip_metadata: bool = Field(
+            True,
+            example=True,
+            description="Remove EXIF/XMP/ICC metadata from the output file.",
+        )
+        preserve_animation: bool = Field(
+            True,
+            example=True,
+            description=(
+                "When True and the input is an animated GIF, produce an animated WebP. "
+                "When False, only the first frame is converted."
+            ),
+        )
+
 
 class HealthResponse(BaseModel):
     """Response model for health check."""

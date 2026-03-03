@@ -15,6 +15,40 @@ export interface ResizeImageOptions {
   resample: ResampleFilter;
   output_format: string | null;
 }
+// ── Convert to WebP ──────────────────────────────────────────────────────────
+
+/**
+ * Options sent to POST /api/convert/webp.
+ * All fields map 1-to-1 to form fields accepted by the backend endpoint.
+ */
+export interface ConvertWebpOptions {
+  /**
+   * Lossy encoding quality 0–100.
+   * Ignored when lossless is true.
+   * Default: 80
+   */
+  quality: number;
+
+  /**
+   * Use lossless WebP encoding.
+   * When true, the quality field is ignored.
+   * Default: false
+   */
+  lossless: boolean;
+
+  /**
+   * Strip EXIF/XMP metadata from the output file.
+   * Default: true
+   */
+  strip_metadata: boolean;
+
+  /**
+   * Produce animated WebP when the input is an animated GIF.
+   * When false, only the first frame is converted.
+   * Default: true
+   */
+  preserve_animation: boolean;
+}
 
 export interface Job {
   job_id: string;

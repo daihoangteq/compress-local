@@ -1,3 +1,10 @@
+
+# NOTE: This module requires ffmpeg to be installed on your system.
+# ffmpeg is NOT installed via project scripts. Please install ffmpeg manually:
+#   - macOS: brew install ffmpeg
+#   - Ubuntu/Debian: sudo apt-get install ffmpeg
+#   - Windows: Download from https://ffmpeg.org/download.html
+
 from pathlib import Path
 import ffmpeg
 from PIL import Image as PILImage

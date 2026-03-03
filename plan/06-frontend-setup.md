@@ -197,6 +197,45 @@ export function formatPercentage(value: number): string {
 
 ---
 
+## Docker Setup (Vite Frontend)
+
+### 6.A Add Dockerfile for Frontend
+
+Create `frontend/Dockerfile`:
+
+```dockerfile
+# Dockerfile for Vite-based React frontend
+FROM node:20-alpine
+WORKDIR /app
+COPY package.json package-lock.json* yarn.lock* ./
+RUN npm install --legacy-peer-deps
+COPY . .
+EXPOSE 51111
+CMD ["npm", "run", "dev", "--", "--host", "--port", "51111"]
+```
+
+### 6.B Update docker-compose.yml
+
+Add/modify the frontend service in `docker-compose.yml`:
+
+```yaml
+services:
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "51111:51111"
+    depends_on:
+      - backend
+```
+
+- The frontend will be available at `http://localhost:51111/`.
+- You can change the port by editing both the Dockerfile and docker-compose.yml.
+- For custom domain, map it in your `/etc/hosts` file (e.g., `127.0.0.1 tiny.local`).
+
+---
+
 ## Acceptance Criteria
 
 - [ ] `npm run dev` starts Vite dev server on `http://localhost:5173`

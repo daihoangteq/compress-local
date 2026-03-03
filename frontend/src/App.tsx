@@ -1,0 +1,129 @@
+
+import { useState } from "react";
+import { Layout } from "./components/Layout";
+import { UploadZone } from "./components/UploadZone";
+import { CompressionOptions } from "./components/CompressionOptions";
+import type { CompressVideoOptions as UIVideoOptions, CompressImageOptions as UIImageOptions } from "./components/CompressionOptions";
+import { FileList } from "./components/FileList";
+import { ProgressBar } from "./components/ProgressBar";
+import { ResultCard } from "./components/ResultCard";
+import { useCompression } from "./hooks/useCompression";
+import type { CompressVideoOptions, CompressImageOptions } from "./types";
+
+function getMediaType(files: File[]): "video" | "image" | null {
+  if (!files.length) return null;
+  const type = files[0].type;
+  if (type.startsWith("video")) return "video";
+  if (type.startsWith("image")) return "image";
+  return null;
+}
+
+// Map UI option strings (capitalized) → API option strings (lowercase)
+function toApiVideoOpts(ui: UIVideoOptions): CompressVideoOptions {
+  return {
+    quality: ui.quality.toLowerCase() as CompressVideoOptions["quality"],
+    resolution: ui.resolution.toLowerCase() as CompressVideoOptions["resolution"],
+    output_format: ui.format.toLowerCase(),
+  };
+}
+
+function toApiImageOpts(ui: UIImageOptions): CompressImageOptions {
+  const formatMap: Record<UIImageOptions["format"], string | null> = {
+    "Keep original": null,
+    "JPEG": "jpeg",
+    "PNG": "png",
+    "WebP": "webp",
+  };
+  return {
+    quality: ui.quality.toLowerCase() as CompressImageOptions["quality"],
+    max_dimension: ui.maxDimension.toLowerCase() as CompressImageOptions["max_dimension"],
+    output_format: formatMap[ui.format],
+    strip_metadata: ui.stripMetadata,
+  };
+}
+
+function App() {
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [clearing, setClearing] = useState(false);
+  const [videoOptions, setVideoOptions] = useState<UIVideoOptions>({
+    quality: "Medium",
+    resolution: "Original",
+    format: "MP4",
+  });
+  const [imageOptions, setImageOptions] = useState<UIImageOptions>({
+    quality: "Medium",
+    maxDimension: "Original",
+    format: "Keep original",
+    stripMetadata: true,
+  });
+
+  const { jobs, isProcessing, uploadProgress, compressFiles, removeJob, clearAll } = useCompression();
+
+  function handleFiles(files: File[]) {
+    setSelectedFiles(files);
+  }
+
+  function handleRemove(idx: number) {
+    setSelectedFiles(files => files.filter((_, i) => i !== idx));
+  }
+
+  async function handleCompress() {
+    if (!selectedFiles.length) return;
+    await compressFiles(selectedFiles, toApiVideoOpts(videoOptions), toApiImageOpts(imageOptions));
+    setSelectedFiles([]);
+  }
+
+  async function handleClearStorage() {
+    if (!window.confirm("Delete all files in uploads & outputs? This cannot be undone.")) return;
+    setClearing(true);
+    try {
+      await clearAll();
+    } finally {
+      setClearing(false);
+    }
+  }
+
+  const mediaType = getMediaType(selectedFiles);
+
+  return (
+    <Layout>
+      <UploadZone onFilesSelected={handleFiles} />
+      <FileList files={selectedFiles} onRemove={handleRemove} />
+      <CompressionOptions
+        mediaType={mediaType}
+        videoOptions={videoOptions}
+        imageOptions={imageOptions}
+        onVideoOptionsChange={opts => setVideoOptions(v => ({ ...v, ...opts }))}
+        onImageOptionsChange={opts => setImageOptions(v => ({ ...v, ...opts }))}
+      />
+      <button
+        className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded font-semibold mb-6 disabled:opacity-50"
+        onClick={handleCompress}
+        disabled={!selectedFiles.length || isProcessing}
+      >
+        {isProcessing ? "Compressing…" : "Compress"}
+      </button>
+      <button
+        className="ml-3 mb-6 bg-red-700 hover:bg-red-800 text-white px-4 py-2 rounded font-semibold disabled:opacity-50"
+        onClick={handleClearStorage}
+        disabled={isProcessing || clearing}
+        title="Delete all files from uploads and outputs folders on the server"
+      >
+        {clearing ? "Clearing…" : "Clear Storage"}
+      </button>
+      {isProcessing && uploadProgress.percentage > 0 && (
+        <ProgressBar
+          phase="uploading"
+          uploadProgress={uploadProgress.percentage}
+          filename={selectedFiles[0]?.name ?? ""}
+        />
+      )}
+      {jobs.map(job => (
+        <ResultCard key={job.job_id} job={job} onRemove={() => removeJob(job.job_id)} />
+      ))}
+    </Layout>
+  );
+}
+
+export default App
+

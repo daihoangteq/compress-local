@@ -1,0 +1,85 @@
+import axios from "axios";
+import type { AxiosProgressEvent } from "axios";
+import type { Job, HealthStatus, CompressVideoOptions, CompressImageOptions } from "@/types";
+
+const client = axios.create({
+  baseURL: "/api",
+  timeout: 600_000,  // 10min — large video uploads can be slow
+});
+
+// === Health ===
+
+export async function checkHealth(): Promise<HealthStatus> {
+  const { data } = await client.get<HealthStatus>("/health");
+  return data;
+}
+
+// === Video Compression ===
+
+export async function compressVideo(
+  file: File,
+  options: CompressVideoOptions,
+  onProgress?: (event: AxiosProgressEvent) => void,
+): Promise<Job> {
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("quality", options.quality);
+  formData.append("resolution", options.resolution);
+  formData.append("output_format", options.output_format);
+
+  const { data } = await client.post<Job>("/compress/video", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+    onUploadProgress: onProgress,
+  });
+  return data;
+}
+
+// === Image Compression ===
+
+export async function compressImage(
+  file: File,
+  options: CompressImageOptions,
+  onProgress?: (event: AxiosProgressEvent) => void,
+): Promise<Job> {
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("quality", options.quality);
+  formData.append("max_dimension", options.max_dimension);
+  if (options.output_format) formData.append("output_format", options.output_format);
+  formData.append("strip_metadata", String(options.strip_metadata));
+
+  const { data } = await client.post<Job>("/compress/image", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+    onUploadProgress: onProgress,
+  });
+  return data;
+}
+
+// === Job Status ===
+
+export async function getJobStatus(jobId: string): Promise<Job> {
+  const { data } = await client.get<Job>(`/status/${jobId}`);
+  return data;
+}
+
+// === Download ===
+
+export function getDownloadUrl(filename: string): string {
+  return `/api/download/${filename}`;
+}
+
+// === Jobs List ===
+
+export async function listJobs(): Promise<Job[]> {
+  const { data } = await client.get<{ jobs: Job[]; total: number }>("/jobs");
+  return data.jobs;
+}
+
+export async function deleteJob(jobId: string): Promise<void> {
+  await client.delete(`/jobs/${jobId}`);
+}
+
+export async function clearStorage(): Promise<{ deleted_files: number; message: string }> {
+  const { data } = await client.delete<{ deleted_files: number; message: string }>("/clear");
+  return data;
+}

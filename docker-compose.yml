@@ -21,6 +21,6 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     ports:
-      - "5173:80"
+      - "51111:51111"
     depends_on:
       - backend

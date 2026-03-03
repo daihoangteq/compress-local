@@ -49,6 +49,44 @@ class CompressImageRequest(BaseModel):
     output_format: Optional[str] = Field(None, example="webp", description="Output format override (jpg, png, webp). Defaults to source format.")
     strip_metadata: bool = Field(True, example=True, description="Remove EXIF/XMP metadata from output")
 
+# --- ResizeImageRequest (resize step 01) ---
+class ResizeImageRequest(BaseModel):
+    """Request parameters for image resize."""
+
+    width: int = Field(
+        ...,
+        gt=0,
+        le=10000,
+        example=800,
+        description="Target width in pixels (1–10 000)",
+    )
+    height: int = Field(
+        ...,
+        gt=0,
+        le=10000,
+        example=600,
+        description="Target height in pixels (1–10 000)",
+    )
+    maintain_aspect_ratio: bool = Field(
+        False,
+        example=False,
+        description=(
+            "When True the server will fit the image inside the width×height box "
+            "while preserving the original aspect ratio (uses 'contain' strategy). "
+            "When False the image is resized to exactly width×height."
+        ),
+    )
+    resample: str = Field(
+        "lanczos",
+        example="lanczos",
+        description="Resampling filter: lanczos | bilinear | nearest",
+    )
+    output_format: Optional[str] = Field(
+        None,
+        example="webp",
+        description="Output format override (jpg, png, webp). Defaults to source format.",
+    )
+
 
 class HealthResponse(BaseModel):
     """Response model for health check."""

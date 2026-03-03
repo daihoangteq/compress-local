@@ -4,6 +4,18 @@ export type Quality = "high" | "medium" | "low" | "tiny";
 export type VideoResolution = "original" | "1080p" | "720p" | "480p" | "360p";
 export type ImageMaxDimension = "original" | "1920" | "1280" | "800" | "400";
 
+/** Resampling algorithm for image resize */
+export type ResampleFilter = "lanczos" | "bilinear" | "nearest";
+
+/** Options sent to POST /api/resize/image */
+export interface ResizeImageOptions {
+  width: number;
+  height: number;
+  maintain_aspect_ratio: boolean;
+  resample: ResampleFilter;
+  output_format: string | null;
+}
+
 export interface Job {
   job_id: string;
   status: JobStatus;

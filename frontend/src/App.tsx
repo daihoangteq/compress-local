@@ -1,14 +1,16 @@
-
 import { useState } from "react";
 import { Layout } from "./components/Layout";
 import { UploadZone } from "./components/UploadZone";
-import { CompressionOptions } from "./components/CompressionOptions";
 import type { CompressVideoOptions as UIVideoOptions, CompressImageOptions as UIImageOptions } from "./components/CompressionOptions";
+import { ResizeOptions } from "./components/ResizeOptions";
+import type { ResizeFormOptions } from "./components/ResizeOptions";
 import { FileList } from "./components/FileList";
 import { ProgressBar } from "./components/ProgressBar";
 import { ResultCard } from "./components/ResultCard";
 import { useCompression } from "./hooks/useCompression";
+import { useResize } from "./hooks/useResize";
 import type { CompressVideoOptions, CompressImageOptions } from "./types";
+import { CompressionOptions } from "./components/CompressionOptions";
 
 function getMediaType(files: File[]): "video" | "image" | null {
   if (!files.length) return null;
@@ -42,7 +44,23 @@ function toApiImageOpts(ui: UIImageOptions): CompressImageOptions {
   };
 }
 
+type AppMode = "compress" | "resize";
+
+function readImageDimensions(file: File): Promise<{ width: number; height: number }> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new window.Image();
+    img.onload = () => {
+      resolve({ width: img.naturalWidth, height: img.naturalHeight });
+      URL.revokeObjectURL(url);
+    };
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+
 function App() {
+  const [mode, setMode] = useState<AppMode>("compress");
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [clearing, setClearing] = useState(false);
   const [videoOptions, setVideoOptions] = useState<UIVideoOptions>({
@@ -56,11 +74,32 @@ function App() {
     format: "Keep original",
     stripMetadata: true,
   });
+  const [resizeOptions, setResizeOptions] = useState<ResizeFormOptions>({
+    width: 800,
+    height: 600,
+    maintainAspectRatio: false,
+    resample: "Lanczos",
+    format: "Keep original",
+  });
+  const [imageDimensions, setImageDimensions] = useState({ width: 0, height: 0 });
 
   const { jobs, isProcessing, uploadProgress, compressFiles, removeJob, clearAll } = useCompression();
+  const resize = useResize();
 
   function handleFiles(files: File[]) {
     setSelectedFiles(files);
+    if (files.length && files[0].type.startsWith("image/")) {
+      readImageDimensions(files[0]).then(dims => {
+        setImageDimensions(dims);
+        setResizeOptions(prev => ({
+          ...prev,
+          width: dims.width,
+          height: dims.height,
+        }));
+      });
+    } else {
+      setImageDimensions({ width: 0, height: 0 });
+    }
   }
 
   function handleRemove(idx: number) {
@@ -70,6 +109,25 @@ function App() {
   async function handleCompress() {
     if (!selectedFiles.length) return;
     await compressFiles(selectedFiles, toApiVideoOpts(videoOptions), toApiImageOpts(imageOptions));
+    setSelectedFiles([]);
+  }
+
+  async function handleResize() {
+    if (!selectedFiles.length) return;
+    const file = selectedFiles[0];
+    const formatMap: Record<string, string | null> = {
+      "Keep original": null,
+      JPEG: "jpeg",
+      PNG: "png",
+      WebP: "webp",
+    };
+    await resize.resizeFile(file, {
+      width: resizeOptions.width,
+      height: resizeOptions.height,
+      maintain_aspect_ratio: resizeOptions.maintainAspectRatio,
+      resample: resizeOptions.resample.toLowerCase() as import("@/types").ResampleFilter,
+      output_format: formatMap[resizeOptions.format],
+    });
     setSelectedFiles([]);
   }
 
@@ -87,43 +145,90 @@ function App() {
 
   return (
     <Layout>
+      <div className="flex gap-2 mb-4">
+        <button
+          className={`px-4 py-2 rounded font-semibold ${
+            mode === "compress" ? "bg-blue-600 text-white" : "bg-gray-700 text-gray-300"
+          }`}
+          onClick={() => setMode("compress")}
+        >
+          Compress
+        </button>
+        <button
+          className={`px-4 py-2 rounded font-semibold ${
+            mode === "resize" ? "bg-blue-600 text-white" : "bg-gray-700 text-gray-300"
+          }`}
+          onClick={() => setMode("resize")}
+        >
+          Resize
+        </button>
+      </div>
       <UploadZone onFilesSelected={handleFiles} />
       <FileList files={selectedFiles} onRemove={handleRemove} />
-      <CompressionOptions
-        mediaType={mediaType}
-        videoOptions={videoOptions}
-        imageOptions={imageOptions}
-        onVideoOptionsChange={opts => setVideoOptions(v => ({ ...v, ...opts }))}
-        onImageOptionsChange={opts => setImageOptions(v => ({ ...v, ...opts }))}
-      />
-      <button
-        className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded font-semibold mb-6 disabled:opacity-50"
-        onClick={handleCompress}
-        disabled={!selectedFiles.length || isProcessing}
-      >
-        {isProcessing ? "Compressing…" : "Compress"}
-      </button>
+      {mode === "compress" && (
+        <>
+          <CompressionOptions
+            mediaType={mediaType}
+            videoOptions={videoOptions}
+            imageOptions={imageOptions}
+            onVideoOptionsChange={(opts: Partial<UIVideoOptions>) => setVideoOptions(v => ({ ...v, ...opts }))}
+            onImageOptionsChange={(opts: Partial<UIImageOptions>) => setImageOptions(v => ({ ...v, ...opts }))}
+          />
+          <button
+            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded font-semibold mb-6 disabled:opacity-50"
+            onClick={handleCompress}
+            disabled={!selectedFiles.length || isProcessing || resize.isProcessing}
+          >
+            {isProcessing ? "Compressing…" : "Compress"}
+          </button>
+        </>
+      )}
+      {mode === "resize" && mediaType === "image" && (
+        <>
+          <ResizeOptions
+            originalWidth={imageDimensions.width}
+            originalHeight={imageDimensions.height}
+            options={resizeOptions}
+            onChange={opts => setResizeOptions(prev => ({ ...prev, ...opts }))}
+          />
+          <button
+            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded font-semibold mb-6 disabled:opacity-50"
+            onClick={handleResize}
+            disabled={!selectedFiles.length || isProcessing || resize.isProcessing}
+          >
+            {resize.isProcessing ? "Resizing…" : "Resize"}
+          </button>
+        </>
+      )}
+      {mode === "resize" && mediaType === "video" && (
+        <p className="text-yellow-400 mb-4">
+          Resize is only available for images. Switch to Compress for videos.
+        </p>
+      )}
       <button
         className="ml-3 mb-6 bg-red-700 hover:bg-red-800 text-white px-4 py-2 rounded font-semibold disabled:opacity-50"
         onClick={handleClearStorage}
-        disabled={isProcessing || clearing}
+        disabled={isProcessing || clearing || resize.isProcessing}
         title="Delete all files from uploads and outputs folders on the server"
       >
         {clearing ? "Clearing…" : "Clear Storage"}
       </button>
-      {isProcessing && uploadProgress.percentage > 0 && (
+      {(isProcessing || resize.isProcessing) && uploadProgress.percentage > 0 && (
         <ProgressBar
           phase="uploading"
           uploadProgress={uploadProgress.percentage}
           filename={selectedFiles[0]?.name ?? ""}
         />
       )}
-      {jobs.map(job => (
-        <ResultCard key={job.job_id} job={job} onRemove={() => removeJob(job.job_id)} />
+      {[...resize.jobs, ...jobs].map(job => (
+        <ResultCard key={job.job_id} job={job} onRemove={() => {
+          if (jobs.find(j => j.job_id === job.job_id)) removeJob(job.job_id);
+          else resize.removeJob(job.job_id);
+        }} />
       ))}
     </Layout>
   );
 }
 
-export default App
+export default App;
 

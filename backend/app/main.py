@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 
 from app.config import settings
-from app.routers import health, compress
+from app.routers import health, compress, resize
 
 TAGS_METADATA = [
     {
@@ -16,6 +16,10 @@ TAGS_METADATA = [
             "Submit video/image compression jobs, poll their status, "
             "download results, and manage the job queue."
         ),
+    },
+    {
+        "name": "resize",
+        "description": "Resize images to exact or aspect-ratio-preserving dimensions.",
     },
 ]
 
@@ -66,6 +70,7 @@ def create_app() -> FastAPI:
     # Register routers
     app.include_router(health.router, prefix="/api")
     app.include_router(compress.router, prefix="/api")
+    app.include_router(resize.router, prefix="/api")
 
     @app.get("/", include_in_schema=False)
     async def root_redirect():

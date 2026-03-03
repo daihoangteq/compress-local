@@ -1,6 +1,10 @@
 import axios from "axios";
 import type { AxiosProgressEvent } from "axios";
-import type { Job, HealthStatus, CompressVideoOptions, CompressImageOptions } from "@/types";
+import type {
+  Job, HealthStatus,
+  CompressVideoOptions, CompressImageOptions,
+  ResizeImageOptions,
+} from "@/types";
 
 const client = axios.create({
   baseURL: "/api",
@@ -55,6 +59,29 @@ export async function compressImage(
   return data;
 }
 
+// === Image Resize ===
+
+export async function resizeImage(
+  file: File,
+  options: ResizeImageOptions,
+  onProgress?: (event: AxiosProgressEvent) => void,
+): Promise<Job> {
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("width", String(options.width));
+  formData.append("height", String(options.height));
+  formData.append("maintain_aspect_ratio", String(options.maintain_aspect_ratio));
+  formData.append("resample", options.resample);
+  if (options.output_format) {
+    formData.append("output_format", options.output_format);
+  }
+
+  const { data } = await client.post<Job>("/resize/image", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+    onUploadProgress: onProgress,
+  });
+  return data;
+}
 // === Job Status ===
 
 export async function getJobStatus(jobId: string): Promise<Job> {

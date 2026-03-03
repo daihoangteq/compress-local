@@ -1,5 +1,5 @@
 import asyncio
-import uuid
+import time
 from pathlib import Path
 
 from PIL import Image, ImageOps
@@ -45,6 +45,7 @@ class ImageCompressor:
         max_dimension: str = "original",
         output_format: Optional[str] = None,
         strip_metadata: bool = True,
+        original_stem: Optional[str] = None,
     ) -> dict:
         """
         Compress an image file.
@@ -68,6 +69,7 @@ class ImageCompressor:
             max_dimension,
             output_format,
             strip_metadata,
+            original_stem,
         )
 
     def _compress_sync(
@@ -77,6 +79,7 @@ class ImageCompressor:
         max_dimension: str,
         output_format: Optional[str],
         strip_metadata: bool,
+        original_stem: Optional[str] = None,
     ) -> dict:
         original_size = input_path.stat().st_size
 
@@ -118,7 +121,8 @@ class ImageCompressor:
             "gif": ".gif",
         }
         ext = ext_map.get(target_format, ".jpg")
-        output_filename = f"{uuid.uuid4().hex}{ext}"
+        stem = original_stem or input_path.stem
+        output_filename = f"{stem}_{int(time.time())}{ext}"
         output_path = self.output_dir / output_filename
 
         save_kwargs: dict = {}

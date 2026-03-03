@@ -46,6 +46,7 @@ async def _process_video(
     quality: str,
     resolution: str,
     output_format: str,
+    original_stem: str = "",
 ):
     """Background task: compress a video and update the job store."""
     try:
@@ -55,6 +56,7 @@ async def _process_video(
             quality=quality,
             resolution=resolution,
             output_format=output_format,
+            original_stem=original_stem or None,
         )
         await job_store.update(
             job_id,
@@ -77,6 +79,7 @@ async def _process_image(
     max_dimension: str,
     output_format: Optional[str],
     strip_metadata: bool,
+    original_stem: str = "",
 ):
     """Background task: compress an image and update the job store."""
     try:
@@ -87,6 +90,7 @@ async def _process_image(
             max_dimension=max_dimension,
             output_format=output_format,
             strip_metadata=strip_metadata,
+            original_stem=original_stem or None,
         )
         await job_store.update(
             job_id,
@@ -159,7 +163,8 @@ async def compress_video(
 
     # Enqueue background compression
     background_tasks.add_task(
-        _process_video, job_id, input_path, quality, resolution, output_format
+        _process_video, job_id, input_path, quality, resolution, output_format,
+        Path(file.filename).stem,
     )
 
     return _job_to_response(job)
@@ -230,6 +235,7 @@ async def compress_image(
         max_dimension,
         output_format if output_format else None,
         should_strip,
+        Path(file.filename).stem,
     )
 
     return _job_to_response(job)

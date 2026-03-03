@@ -1,5 +1,5 @@
 import asyncio
-import uuid
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -34,6 +34,7 @@ class ImageResizer:
         maintain_aspect_ratio: bool = False,
         resample: str = "lanczos",
         output_format: Optional[str] = None,
+        original_stem: Optional[str] = None,
     ) -> dict:
         """
         Resize an image file.
@@ -59,6 +60,7 @@ class ImageResizer:
             maintain_aspect_ratio,
             resample,
             output_format,
+            original_stem,
         )
 
     def _resize_sync(
@@ -69,6 +71,7 @@ class ImageResizer:
         maintain_aspect_ratio: bool,
         resample: str,
         output_format: Optional[str],
+        original_stem: Optional[str] = None,
     ) -> dict:
         original_size = input_path.stat().st_size
 
@@ -100,7 +103,8 @@ class ImageResizer:
         # 6. Build output path
         ext_map = {"jpeg": ".jpg", "jpg": ".jpg", "png": ".png", "webp": ".webp", "gif": ".gif"}
         ext = ext_map.get(target_format, ".jpg")
-        output_filename = f"{uuid.uuid4().hex}{ext}"
+        stem = original_stem or input_path.stem
+        output_filename = f"{stem}_{int(time.time())}{ext}"
         output_path = self.output_dir / output_filename
 
         # 7. Save with sensible defaults per format

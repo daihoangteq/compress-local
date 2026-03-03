@@ -1,6 +1,5 @@
 import asyncio
-import uuid
-import os
+import time
 from pathlib import Path
 from typing import Optional
 
@@ -45,6 +44,7 @@ class VideoCompressor:
         resolution: str = "original",
         output_format: str = "mp4",
         custom_bitrate: Optional[str] = None,
+        original_stem: Optional[str] = None,
     ) -> dict:
         """
         Compress a video file.
@@ -63,7 +63,8 @@ class VideoCompressor:
         metadata = probe_video(input_path)
 
         # 2. Generate output filename
-        output_filename = f"{uuid.uuid4().hex}.{output_format}"
+        stem = original_stem or input_path.stem
+        output_filename = f"{stem}_{int(time.time())}.{output_format}"
         output_path = self.output_dir / output_filename
 
         # 3. Build FFmpeg pipeline

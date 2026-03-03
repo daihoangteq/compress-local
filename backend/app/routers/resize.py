@@ -41,6 +41,7 @@ async def _process_resize(
     maintain_aspect_ratio: bool,
     resample: str,
     output_format: Optional[str],
+    original_stem: str = "",
 ):
     """Background task: resize an image and update the job store."""
     try:
@@ -52,6 +53,7 @@ async def _process_resize(
             maintain_aspect_ratio=maintain_aspect_ratio,
             resample=resample,
             output_format=output_format,
+            original_stem=original_stem or None,
         )
         await job_store.update(
             job_id,
@@ -147,6 +149,7 @@ async def resize_image(
         keep_ratio,
         resample_lower,
         output_format if output_format else None,
+        Path(file.filename).stem,
     )
 
     return _job_to_response(job)

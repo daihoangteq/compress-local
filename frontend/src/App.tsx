@@ -3,6 +3,9 @@ import { WebpOptions } from "./components/WebpOptions";
 import type { WebpFormOptions } from "./components/WebpOptions";
 import { useWebpConvert } from "./hooks/useWebpConvert";
 import type { ConvertWebpOptions } from "./types";
+import { useHealthCheck } from "./hooks/useHealthCheck";
+import { LoadingScreen } from "./components/LoadingScreen";
+import { StatusAlert } from "./components/StatusAlert";
 import { Layout } from "./components/Layout";
 import { UploadZone } from "./components/UploadZone";
 import type {
@@ -71,6 +74,14 @@ function readImageDimensions(
 }
 
 function App() {
+  const {
+    isLoading: healthLoading,
+    error: healthError,
+    ffmpegAvailable,
+    retry: retryHealth,
+  } = useHealthCheck();
+  const [ffmpegAlertDismissed, setFfmpegAlertDismissed] = useState(false);
+
   const [mode, setMode] = useState<AppMode>("compress");
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [clearing, setClearing] = useState(false);
@@ -192,8 +203,36 @@ function App() {
     };
   }
 
+  // --- Loading gate ---
+  if (healthLoading) {
+    return <LoadingScreen />;
+  }
+
+  const healthIndicator = healthError
+    ? "error"
+    : ffmpegAvailable
+      ? "healthy"
+      : "degraded";
+
   return (
-    <Layout>
+    <Layout healthIndicator={healthIndicator}>
+      {/* Backend unreachable error */}
+      {healthError && (
+        <StatusAlert
+          severity="error"
+          message={healthError}
+          onRetry={retryHealth}
+        />
+      )}
+
+      {/* FFmpeg missing warning (dismissible) */}
+      {!healthError && !ffmpegAvailable && !ffmpegAlertDismissed && (
+        <StatusAlert
+          severity="warning"
+          message="FFmpeg is not installed on the server. Video compression and conversion features will not work."
+          onDismiss={() => setFfmpegAlertDismissed(true)}
+        />
+      )}
       <div className="flex gap-2 mb-4">
         <button
           className={`px-4 py-2 rounded font-semibold ${
